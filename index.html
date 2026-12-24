@@ -327,7 +327,7 @@
 <!-- 가격 및 수량 2열 배치 -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
 <div>
-<label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">구매 가격 (원)</label>
+<label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">상품 총액 (할인 전, 원)</label>
 <input class="w-full px-4 py-3 bg-slate-800/80 border border-slate-700/80 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all duration-200" id="prod-price" placeholder="29,900" type="number" min="0" aria-label="29,900" / inputmode="numeric">
 </div>
 <div>
@@ -343,9 +343,14 @@
 <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">g</span>
 </div>
 </div>
+<div class="grid grid-cols-2 gap-4">
+<label>배송비 (원)<input id="ship-cost" class="w-full rounded-xl p-3 bg-slate-800 text-white" min="0" value="0" type="number" inputmode="numeric"></label>
+<label>즉시 할인 (원)<input id="discount-cost" class="w-full rounded-xl p-3 bg-slate-800 text-white" min="0" value="0" type="number" inputmode="numeric"></label>
+</div>
+<p class="text-sm">이미 할인된 금액이면 할인은 0원으로 두세요. 계산한 최근 8개 제품을 이 탭에서 비교합니다.</p>
 <!-- 판독 버튼 -->
 <button class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-extrabold rounded-xl shadow-lg shadow-emerald-950/20 active:scale-[0.98] transition-all duration-150 flex items-center justify-center space-x-2 text-lg mt-4 whitespace-nowrap" onclick="calculateCostEffectiveness()">
-<span>가성비 판독하기</span>
+<span>계산하고 비교표에 추가</span>
 <svg class="h-6 w-6" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
 <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
 </svg>
@@ -365,6 +370,10 @@
 <span>결과 전체 복사하기</span>
 </button>
 </div>
+<section style="color:#103b34;margin:12px 0;padding:12px;background:#effaf7;border-radius:12px">
+<strong>단백질 20g당 실구매가</strong>
+<ol aria-live="polite" id="price-list"></ol>
+</section>
 <!-- 영수증 헤더 -->
 <div class="text-center pt-2 pb-4 border-b border-dashed border-slate-300 font-mono">
 <h2 class="text-lg md:text-xl font-black tracking-widest text-slate-800">PROTEIN RECEIPT</h2>
@@ -423,12 +432,18 @@
   function calculateCostEffectiveness() {
     // 인풋 데이터 취득
     const nameInput = document.getElementById('prod-name').value.trim();
-    const priceInput = parseFloat(document.getElementById('prod-price').value);
+    const base=document.getElementById('prod-price').valueAsNumber;
+    const ship=document.getElementById('ship-cost').valueAsNumber;
+    const off=document.getElementById('discount-cost').valueAsNumber;
+    if (![base,ship,off].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=1e12)||base===0||off>base+ship) {
+      alert('상품 총액과 배송비, 할인을 원 단위로 확인하세요. 할인은 총액과 배송비의 합을 초과할 수 없습니다.');return;
+    }
+    const priceInput = base+ship-off;
     const quantityInput = parseFloat(document.getElementById('prod-quantity').value);
     const proteinInput = parseFloat(document.getElementById('prod-protein').value);
 
     // 벨리데이션 체크
-    if (!priceInput || !quantityInput || !proteinInput || priceInput <= 0 || quantityInput <= 0 || proteinInput <= 0) {
+    if (!Number.isSafeInteger(quantityInput) || quantityInput <= 0 || !(proteinInput >= 0.001 && proteinInput <= 1000000)) {
       alert('모든 입력 필드에 0보다 큰 숫자를 올바르게 입력해주세요.');
       return;
     }
@@ -469,6 +484,17 @@
     // 영수증 데이터 주입
     document.getElementById('receipt-date').innerText = formattedDate;
     document.getElementById('r-name').innerText = name;
+    const list=document.getElementById('price-list');
+    const row=document.createElement('li'), cost=20*priceInput/totalProtein;
+    row.dataset.price=cost;
+    row.dataset.sequence=String(list.sequence=(list.sequence||0)+1);
+    row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere;border-top:1px solid #c3ded6;padding:6px 0';
+    row.textContent=(nameInput||'제품 '+list.sequence)+' · '+Math.round(cost).toLocaleString('ko-KR')+'원';
+    const remove=document.createElement('button');
+    remove.type='button';remove.textContent='삭제';remove.style.cssText='padding:8px;flex:none;text-decoration:underline';
+    remove.onclick=()=>row.remove();row.append(remove);list.append(row);
+    if(list.children.length>8)Array.from(list.children).sort((a,b)=>a.dataset.sequence-b.dataset.sequence)[0].remove();
+    Array.from(list.children).sort((a,b)=>a.dataset.price-b.dataset.price).forEach(el=>list.append(el));
     document.getElementById('r-price').innerText = priceInput.toLocaleString() + '원';
     document.getElementById('r-quantity').innerText = `${quantityInput.toLocaleString()}회분 (${proteinInput}g/회)`;
     document.getElementById('r-total-protein').innerText = totalProtein.toLocaleString() + 'g';
@@ -631,7 +657,7 @@
         }
         // Only format if explicitly money/price/amount
         const isCurrency = name.includes('price') || name.includes('money') || name.includes('cost') || name.includes('amount') || name.includes('pay') || name.includes('wage');
-        if (!isCurrency) return;
+        if (!isCurrency || input.type==='number') return;
 
         input.addEventListener('input', function(e) {
           let val = this.value.replace(/[^0-9]/g, '');
