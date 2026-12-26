@@ -373,6 +373,12 @@
 <section style="color:#103b34;margin:12px 0;padding:12px;background:#effaf7;border-radius:12px">
 <strong>단백질 20g당 실구매가</strong>
 <ol aria-live="polite" id="price-list"></ol>
+<div style="border-top:1px solid #b7d2c9;padding:12px 0 0">
+<label for="pc-days">한 달에 20g씩 먹는 횟수</label>
+<input id="pc-days" type="number" min="1" max="999" step="1" value="30" inputmode="numeric" style="width:80px;padding:8px;border:1px solid #acc7c0;background:white;color:#193d34;border-radius:8px">
+<p id="pc-budget" role="status" style="font-size:15px;font-weight:700;margin:8px 0;overflow-wrap:anywhere"></p>
+<small>구매한 양을 나눠 먹는 기준입니다. 실제 묶음 결제액은 다를 수 있습니다. 최근 8개까지 비교합니다.</small>
+</div>
 </section>
 <!-- 영수증 헤더 -->
 <div class="text-center pt-2 pb-4 border-b border-dashed border-slate-300 font-mono">
@@ -429,7 +435,18 @@
 </div>
 <!-- 스크립트 영역 -->
 <script>
-  function calculateCostEffectiveness() {
+  function pcBudget(){
+ const count=document.getElementById('pc-days').valueAsNumber;
+ const rows=[...document.getElementById('price-list').children];
+ const msg=document.getElementById('pc-budget');
+ if(!Number.isInteger(count)||count<1||count>999){msg.textContent='1~999 사이의 횟수를 입력하세요.';return}
+ if(!rows.length){msg.textContent='제품을 추가해 비교해 보세요.';return}
+ const amounts=rows.map(row=>Number(row.dataset.price)*count);
+ const money=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+ msg.textContent=rows[0].dataset.label+' · 월 '+money(amounts[0])+(rows.length===1?' · 다른 제품을 추가하면 차액을 볼 수 있어요.':' · 최고가와 월 '+money(amounts.at(-1)-amounts[0])+' 차이');
+}
+document.getElementById('pc-days').addEventListener('input',pcBudget);
+function calculateCostEffectiveness() {
     // 인풋 데이터 취득
     const nameInput = document.getElementById('prod-name').value.trim();
     const base=document.getElementById('prod-price').valueAsNumber;
@@ -492,9 +509,9 @@
     row.textContent=(nameInput||'제품 '+list.sequence)+' · '+Math.round(cost).toLocaleString('ko-KR')+'원';
     const remove=document.createElement('button');
     remove.type='button';remove.textContent='삭제';remove.style.cssText='padding:8px;flex:none;text-decoration:underline';
-    remove.onclick=()=>row.remove();row.append(remove);list.append(row);
+    row.dataset.label=nameInput||'제품 '+list.sequence;remove.onclick=()=>{row.remove();pcBudget()};row.append(remove);list.append(row);
     if(list.children.length>8)Array.from(list.children).sort((a,b)=>a.dataset.sequence-b.dataset.sequence)[0].remove();
-    Array.from(list.children).sort((a,b)=>a.dataset.price-b.dataset.price).forEach(el=>list.append(el));
+    Array.from(list.children).sort((a,b)=>a.dataset.price-b.dataset.price).forEach(el=>list.append(el));pcBudget();
     document.getElementById('r-price').innerText = priceInput.toLocaleString() + '원';
     document.getElementById('r-quantity').innerText = `${quantityInput.toLocaleString()}회분 (${proteinInput}g/회)`;
     document.getElementById('r-total-protein').innerText = totalProtein.toLocaleString() + 'g';
@@ -631,6 +648,7 @@
       </div>
 
 
+<div id="next-step-tools" role="navigation" aria-label="이어서 쓰기 좋은 도구" style="box-sizing:border-box;display:block;position:relative;clear:both;flex:0 0 auto;grid-column:1/-1;align-self:center;width:min(92%,780px);max-width:100%;margin:36px auto 26px;padding:18px;border:1px solid #d4e5e1;border-radius:18px;background:#eff7f4;color:#123d38;text-align:left;font:600 15px/1.5 system-ui,sans-serif;letter-spacing:normal"><strong style="display:block;font:700 16px/1.45 system-ui,sans-serif;color:#143f37;margin-bottom:10px">이어서 쓰기 좋은 도구</strong><div style="display:flex;flex-wrap:wrap;gap:10px"><a href="https://fridge-dday-alarm.enjoy-onepage.com/" referrerpolicy="no-referrer" style="box-sizing:border-box;position:static;display:flex;flex:1 1 245px;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:48px;background:#fff;padding:12px 14px;color:#0f5347;border-radius:12px;border:1px solid #c7ddd6;text-decoration:underline;text-underline-offset:4px;font:inherit;overflow-wrap:anywhere;white-space:normal">냉장고 식품 기한 정리<span aria-hidden="true">→</span></a><a href="https://lift-log-web.enjoy-onepage.com/" referrerpolicy="no-referrer" style="box-sizing:border-box;position:static;display:flex;flex:1 1 245px;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:48px;background:#fff;padding:12px 14px;color:#0f5347;border-radius:12px;border:1px solid #c7ddd6;text-decoration:underline;text-underline-offset:4px;font:inherit;overflow-wrap:anywhere;white-space:normal">운동 기록 남기기<span aria-hidden="true">→</span></a></div></div>
 <footer class="w-full max-w-3xl text-center text-gray-700 text-sm mt-4 mb-4">
 <div class="flex justify-center space-x-6 mb-2">
 <a class="hover:text-gray-900 font-medium transition-colors underline underline-offset-2" href="terms.html">이용약관</a>
